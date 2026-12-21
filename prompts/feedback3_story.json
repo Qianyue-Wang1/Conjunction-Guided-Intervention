@@ -1,0 +1,9 @@
+
+
+{
+    "yes,correct and complete": "\n<reasoning_feedback>\n1. The current reasoning is creative, complete, and able to generate an interesting and engaging story.\n2. Generate the token '</think>' immediately to stop further reasoning.\n3. Based on the completed reasoning, directly provide the final story content, ensuring it is fun and attractive.",
+    "yes,correct but imcomplete": "\n<reasoning_feedback>\n1. The current reasoning is creative and coherent, but incomplete for generating the final interesting story.\n2. The existing reasoning is correct, but needs further enrichment of details and fun elements.\n3. Continue reasoning by adding engaging plot twists, character interactions, or humorous details, while keeping the logic relevant to the story requirement.",
+    "yes,correct with little error": "\n<reasoning_feedback>\n1. The current reasoning is on the right track and contains some interesting elements, but there are minor expression errors.\n2. Refine the reasoning by correcting these errors and enhancing the story's fun and readability.\n3. Refer to user suggestions to optimize story details or add humor, suspense, or creative twists.",
+    "no,incorrect reasoning": "\n<reasoning_feedback>\n1. The current reasoning cannot generate an interesting or relevant story.\n2. The reasoning lacks creativity or fails to meet the story requirement.\n3. Abandon the current approach and, based on user suggestions, explore a new solution that brings fun and engagement to the story."
+
+}

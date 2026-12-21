@@ -1,0 +1,8 @@
+_local/
+__pycache__/
+*.pyc
+*.db*
+.env
+output/
+training/
+wandb/

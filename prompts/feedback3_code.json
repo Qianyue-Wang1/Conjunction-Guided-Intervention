@@ -1,0 +1,7 @@
+{
+    "yes,correct and complete":"\n<reasoning_feedback>\n1. The current reasoning process is complete and comprehensive, leaving no important details or logical gaps.\n2. Generate the token '</think>' right now to halt any additional reasoning steps.\n3. Relying on the now-completed reasoning process that has been carried out, directly provide the final code to the given question.",
+    "yes,correct but imcomplete":"\n<reasoning_feedback>\n1. The current reasoning is correct, but incomplete to generate the correct final code.\n2. The existing reasoning is correct, yet it lacks the necessary details to produce the final code.\n3. Proceed with additional reasoning by building on the current logical flow, strictly adhering to the requirement in the given question but avoid introducing new, unrelated lines of thought.",
+    "yes,correct with little error":"\n<reasoning_feedback>\n1. The current reasoning is on the right track.\n2. The current reasoning is mostly correct, but there are minor issues with the way it's expressed.\n3. Moving forward, refine the existing reasoning by correcting the expression errors, taking into account the user's suggestions:",
+    "no,incorrect reasoning":"\n<reasoning_feedback>\n1. The current reasoning is incorrect.\n2. The existing line of reasoning has no relevance to generate the final correct code.\n3. Discard the current reasoning and start exploring a new solution, taking into account the suggestions provided by the user:"
+
+}

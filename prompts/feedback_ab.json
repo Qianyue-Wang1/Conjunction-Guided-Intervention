@@ -1,0 +1,5 @@
+{
+    "Complete":"\n<reasoning_feedback>\n1. The current reasoning process is accurate and comprehensive, leaving no important details or logical gaps.\n2. Generate the token '</think>' right away to halt any additional reasoning steps promptly.\n3. Relying on the now-completed reasoning process that has been carried out, directly provide the final solution to the problem at hand.",
+    "Imcomplete":"\n<reasoning_feedback>\n1. The current reasoning is incomplete.\n2. You need to continue to reasoning to get the final answer."
+ 
+}
