@@ -10,13 +10,11 @@ Run commands from the project root in a GPU environment compatible with vLLM. Th
 
 ## Training and model preparation
 
-The original training scripts and dataset are missing. This checkout provides token preparation and a 7B LoRA adapter only. To prepare the default DeepSeek-R1-Distill-Qwen-7B model, set HUGGINGFACE_TOKEN in your environment and run
+Follow the [interactive GRPO training guide](training/README.md) in a separate training environment. Prepare the extended 7B base, run the judge and train a LoRA adapter. The historical 2k_120steps_7b snapshot has no weight tensors.
 
-    python training/insert_new_token/llm_loader.py --path examples/tokens.txt
+MODEL_PATH defaults to training/updated_model. To enable a newly trained adapter in either server, run this in the server shell from the repository root
 
-BASE_MODEL overrides the source. MODEL_PATH defaults to training/updated_model and must contain both model and tokenizer. Check token IDs against the adapter tokenizer before using a different base. To enable the adapter in either server, set the following environment variable in its shell
-
-    export LORA_PATH="$PWD/training/trained_lora/2k_120steps_7b"
+    export LORA_PATH="$PWD/training/trained_lora_adapter/run"
 
 Unset LORA_PATH for base-only or merged weights. The engine context limit is 8192 tokens. Select GPUs with CUDA_VISIBLE_DEVICES.
 
