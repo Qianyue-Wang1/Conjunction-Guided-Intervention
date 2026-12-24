@@ -1,0 +1,61 @@
+{
+  "description": "Multi-GPU training recipe for interactive GRPO on MATH",
+  "model": "training/updated_model",
+  "data": "SevenAIGmbH/MATH-lighteval",
+  "attention": "flash_attention_2",
+  "lora": {
+    "r": 4,
+    "lora_alpha": 8,
+    "lora_dropout": 0.1,
+    "target_modules": [
+      "q_proj",
+      "v_proj"
+    ]
+  },
+  "grpo": {
+    "output_dir": "training/trained_lora_adapter/paper",
+    "num_train_epochs": 3,
+    "max_steps": -1,
+    "num_generations": 6,
+    "per_device_train_batch_size": 1,
+    "gradient_accumulation_steps": 10,
+    "learning_rate": 1e-05,
+    "lr_scheduler_type": "cosine_with_min_lr",
+    "warmup_ratio": 0.03,
+    "gradient_checkpointing": true,
+    "gradient_checkpointing_kwargs": {
+      "use_reentrant": false
+    },
+    "max_prompt_length": 4096,
+    "max_completion_length": 2048,
+    "temperature": 1.0,
+    "reward_weights": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "seed": 42,
+    "save_steps": 100,
+    "save_total_limit": 1,
+    "logging_steps": 1,
+    "logging_first_step": true,
+    "lr_scheduler_kwargs": {
+      "min_lr_rate": 0.1
+    }
+  },
+  "interaction": {
+    "stop_strings": [
+      "\n\nWait",
+      "Wait",
+      "wait",
+      "But wait",
+      "alternative",
+      "Alternative"
+    ],
+    "sequence_limit": 4096,
+    "truncate_to": 3840,
+    "judge_word_limit": 8000,
+    "judge_keep_words": 7800
+  },
+  "data_revision": "0530c78699ea5e8eb5530600900e1f328b48acad"
+}

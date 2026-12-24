@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 PROMPTS = json.loads(Path(__file__).with_name("prompts.json").read_text(encoding="utf8"))
-STOPS = ["wait", "Wait", "alternative", "Alternative"]
+
 
 
 def transform(answer):
@@ -22,11 +22,17 @@ def transform(answer):
     return '\n<reasoning_feedback>\nFurther your current reasoning and get the final answer of the question.</reasoning_feedback>\n The continue further reasoning to the question is:'
 
 
-def judge(question, reasoning):
+def judge(question, reasoning, settings):
+    words = reasoning.split(" ")
+    if len(words) > settings["judge_word_limit"]:
+        reasoning = " ".join(words[-settings["judge_keep_words"]:])
     prompt = PROMPTS["judge"].format(question=question, reasoning=reasoning)
     body = {"model": os.getenv("JUDGE_MODEL", "judge"),
             "messages": [{"role": "user", "content": prompt}]}
     url = os.getenv("JUDGE_URL", "http://127.0.0.1:7022/v1/chat/completions")
+    endpoints = os.getenv("JUDGE_URLS", "").split(",")
+    if endpoints[0]:
+        url = endpoints[int(os.getenv("LOCAL_RANK", "0")) % len(endpoints)].strip()
     req = Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with urlopen(req, timeout=300) as response:
         answer = json.load(response)["choices"][0]["message"]["content"]

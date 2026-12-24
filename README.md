@@ -1,4 +1,4 @@
-# Think-with-me
+# Conjunction-guided Interactive Reasoning
 
 A reasoning model pauses at selected stop phrases and accepts feedback from a judge model or a person before continuing.
 
@@ -10,29 +10,18 @@ Run commands from the project root in a GPU environment compatible with vLLM. Th
 
 ## Training and model preparation
 
-Follow the [interactive GRPO training guide](training/README.md) in a separate training environment. Prepare the extended 7B base, run the judge and train a LoRA adapter. The historical 2k_120steps_7b snapshot has no weight tensors.
+Follow the [training guide](training/README.md) to prepare the extended backbone. Train your own LoRA adapter. The repository provides code only and does not include trained weights. Run [training/merge_lora.py](training/merge_lora.py) in the training environment to [export a standalone model](training/README.md#6-merge-lora-weights).
 
-MODEL_PATH defaults to training/updated_model. To enable a newly trained adapter in either server, run this in the server shell from the repository root
+    python training/merge_lora.py --adapter training/trained_lora_adapter/paper
 
-    export LORA_PATH="$PWD/training/trained_lora_adapter/run"
+After merging, the exported model includes the adapter weights. In the inference or demo server shell, set
 
-Unset LORA_PATH for base-only or merged weights. The engine context limit is 8192 tokens. Select GPUs with CUDA_VISIBLE_DEVICES.
+    export MODEL_PATH="$PWD/training/merged_model"
+    unset LORA_PATH
 
 ## Reasoning
 
-Start the target server in one terminal
-
-    python -m reasoning.server
-
-Start a judge in another terminal with suitable GPU resources
-
-    vllm serve /path/to/judge --served-model-name judge --port 7022
-
-Run the client in a third terminal
-
-    python -m reasoning.run examples/questions.jsonl --output output/results.jsonl
-
-Use --model human to enter feedback without a judge. Each nonblank JSONL row needs a question. The runner processes every row once and appends results. Prepare slices and repeats explicitly for benchmark comparisons. The previous experiment script selected rows 10 through 99 and repeated AIME examples. See configs/settings.py for TARGET_URL, JUDGE_URL and JUDGE_MODEL. Feedback and judge templates live in prompts/.
+Follow the [reasoning guide](reasoning/README.md) ([中文](reasoning/README.zh-CN.md)) to load the trained backbone, configure pause strings, deploy the judge and run JSONL inference with model or human feedback.
 
 ## Interactive demo
 

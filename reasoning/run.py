@@ -40,7 +40,6 @@ def chat_history_construct(question):
     return chat_history
 
 def get_eval_llm(question, reasoning):
-    # Fill question and reasoning into the corresponding positions of evaluate to construct prompt. Use langchain
     eval_result = llm_as_a_judge.llm_eval(question=question, reasoning=reasoning)
     message = ''
     if "Suggestions" in eval_result:
@@ -119,7 +118,7 @@ def think_with_me(question, model="llm", stop_tokens=STOPS):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Run interactive reasoning on JSONL questions.")
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--output", type=Path, default=Path("output/results.jsonl"))
     parser.add_argument("--model", choices=["llm", "human"], default="llm")

@@ -33,3 +33,20 @@ class ReasoningTest(unittest.TestCase):
         with patch("reasoning.client.generate", return_value=("done", False, None)):
             self.assertEqual(think_with_me("test")[2], 0)
 
+
+    def test_cli_uses_original_stops(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from reasoning.run import main
+
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "input.jsonl"
+            output = Path(directory) / "result.jsonl"
+            source.write_text(json.dumps({"question": "test", "id": 1}), encoding="utf8")
+            argv = ["reasoning.run", str(source), "--output", str(output)]
+            with patch("sys.argv", argv), patch("reasoning.client.generate",
+                    return_value=("done", False, None)) as generate:
+                main()
+            self.assertEqual(generate.call_args.args[1], ["\n\nWait", "Wait", "wait", "But wait", "alternative", "Alternative"])
+            result = json.loads(output.read_text(encoding="utf8"))
+            self.assertEqual((result["id"], result["inter_count"], result["pre_reasoning"]), (1, 0, "done"))

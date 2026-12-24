@@ -16,7 +16,22 @@
 """Reward functions for GRPO training."""
 
 # Adapted for Think-with-me. Preserve the experiment's substring criterion.
-from math_verify import parse
+import re
+
+
+def accuracy_reward(completions, solution, **kwargs):
+    from math_verify import parse
+    scores = []
+    for item, gold in zip(completions, solution):
+        values = parse(gold, extraction_mode="first_match")
+        scores.append(float(any(str(v) in item[0]["content"] for v in values)) if values else None)
+    return scores
+
+
+def format_reward(completions, **kwargs):
+    pattern = r"^.*?<reasoning_feedback>.*?</reasoning_feedback>.*?\n</think>\n.*?$"
+    return [float(bool(re.match(pattern, item[0]["content"], re.S | re.M))) for item in completions]
+
 
 
 def length_reward(completions, solution, **kwargs):
@@ -26,8 +41,7 @@ def length_reward(completions, solution, **kwargs):
     if low == high:
         return [0.0] * len(texts)
     rewards = []
-    for text, gold in zip(texts, solution):
-        correct = any(str(value) in text for value in parse(gold, extraction_mode="first_match"))
+    for text, correct in zip(texts, accuracy_reward(completions, solution)):
         score = 0.5 - (len(text) - low) / (high - low)
         rewards.append(score if correct else min(0.0, score))
     return rewards

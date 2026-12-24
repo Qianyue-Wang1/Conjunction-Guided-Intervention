@@ -8,7 +8,8 @@ training/updated_model/
 wandb/
 
 training/data/reference.jsonl
-training/trained_lora_adapter/*/
-!training/trained_lora_adapter/2k_120steps_7b/
-training/trained_lora_adapter/2k_120steps_7b/adapter_model.safetensors
 .venv-train/
+training/training_refer/
+
+training/merged_model/
+training/trained_lora_adapter/

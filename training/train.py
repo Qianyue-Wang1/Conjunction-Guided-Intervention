@@ -1,4 +1,4 @@
-"""One-process LoRA training with interactive GRPO rollouts."""
+"""Distributed LoRA training with interactive GRPO rollouts."""
 import argparse
 import json
 import os
@@ -9,45 +9,96 @@ from feedback import PROMPTS
 from prepare_tokens import validate
 
 
-def read_rows(file):
+def read_rows(source, revision=None):
     rows = []
-    with file.open(encoding="utf-8-sig") as source:
-        for i, line in enumerate(source, 1):
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("problem", "solution")):
-                raise ValueError(f"{file}:{i}: expected nonempty problem and solution strings")
-            rows.append({"prompt": [{"role": "system", "content": PROMPTS["system"]},
-                                    {"role": "user", "content": row["problem"]}],
-                         "solution": row["solution"]})
+    path = Path(source)
+    if path.is_file():
+        with path.open(encoding="utf-8-sig") as stream:
+            records = (json.load(stream) if path.suffix.lower() == ".json"
+                       else [json.loads(line) for line in stream if line.strip()])
+        if not isinstance(records, list):
+            raise ValueError(f"{source}: expected a JSON array")
+        records = records[:2000]
+    else:
+        from datasets import load_dataset
+        records = load_dataset(str(source), "default", split="train[:2000]", revision=revision)
+        if len(records) != 2000:
+            raise ValueError(f"{source}: expected 2,000 training examples")
+    for i, row in enumerate(records, 1):
+        if not isinstance(row, dict):
+            raise ValueError(f"{source}:{i}: expected an object")
+        if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("problem", "solution")):
+            raise ValueError(f"{source}:{i}: expected nonempty problem and solution strings")
+        rows.append({"prompt": [{"role": "system", "content": PROMPTS["system"]},
+                                {"role": "user", "content": row["problem"]}],
+                     "solution": row["solution"]})
     if not rows:
         raise ValueError("No training examples")
     return rows
 
 
-def main():
+def parse_config(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", required=True, type=Path)
-    parser.add_argument("--model", default="training/updated_model")
-    parser.add_argument("--output", type=Path, default=Path("training/trained_lora_adapter/run"))
-    parser.add_argument("--steps", type=int, default=120)
-    parser.add_argument("--generations", type=int, default=6)
-    parser.add_argument("--accumulation", type=int, default=10)
-    parser.add_argument("--completion-length", type=int, default=2048)
-    parser.add_argument("--max-feedback", type=int, default=6)
+    parser.add_argument("--config", type=Path, default=Path(__file__).with_name("paper.json"))
     parser.add_argument("--validate-data", action="store_true")
-    args = parser.parse_args()
-    rows = read_rows(args.data)
-    print(f"Loaded {len(rows)} examples")
+    parser.add_argument("--wandb", action="store_true")
+    parser.add_argument("--attention", choices=["flash_attention_2", "sdpa"])
+    parser.add_argument("--model")
+    parser.add_argument("--data")
+    parser.add_argument("--rank", type=int)
+    overrides = {
+        "output": ("output_dir", str), "steps": ("max_steps", int),
+        "epochs": ("num_train_epochs", float), "generations": ("num_generations", int),
+        "batch_size": ("per_device_train_batch_size", int),
+        "accumulation": ("gradient_accumulation_steps", int),
+        "completion_length": ("max_completion_length", int),
+    }
+    for name, (_, kind) in overrides.items():
+        parser.add_argument("--" + name.replace("_", "-"), type=kind)
+    args = parser.parse_args(argv)
+    try:
+        cfg = json.loads(args.config.read_text(encoding="utf-8-sig"))
+        if args.data is not None and args.data != cfg["data"]:
+            cfg.pop("data_revision", None)
+        for name in ("attention", "model", "data"):
+            if getattr(args, name) is not None:
+                cfg[name] = getattr(args, name)
+        if args.rank is not None:
+            cfg["lora"]["r"] = args.rank
+        g = cfg["grpo"]
+        for name, (key, _) in overrides.items():
+            if getattr(args, name) is not None:
+                g[key] = getattr(args, name)
+        if cfg["attention"] not in ("sdpa", "flash_attention_2"):
+            parser.error("Invalid attention implementation")
+        if min(cfg["lora"]["r"], g["num_train_epochs"], g["max_prompt_length"],
+               g["max_completion_length"], g["gradient_accumulation_steps"],
+               g["per_device_train_batch_size"]) < 1 or g["max_steps"] < -1 or g["max_steps"] == 0:
+            parser.error("Use positive limits or max_steps=-1")
+        if len(g["reward_weights"]) != 3:
+            parser.error("Expected weights for accuracy, format and length")
+        world = int(os.getenv("WORLD_SIZE", "1"))
+        if g["num_generations"] < 2 or world * g["per_device_train_batch_size"] % g["num_generations"]:
+            parser.error("Use at least two generations dividing the global batch")
+        i = cfg["interaction"]
+        if not (0 < i["truncate_to"] <= i["sequence_limit"] and
+                0 < i["judge_keep_words"] <= i["judge_word_limit"] and i["stop_strings"]):
+            parser.error("Invalid interaction limits or stop strings")
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        parser.error(f"{args.config}: {error}")
+    return args, cfg
+
+
+def main():
+    args, cfg = parse_config()
+    g = cfg["grpo"]
+    rows = read_rows(cfg["data"], cfg.get("data_revision"))
+    print(f"Loaded {len(rows)} examples using {args.config}")
     if args.validate_data:
         return
-    if args.output.exists():
-        parser.error("Choose a new output directory to preserve previous adapters")
-    if args.generations < 2 or min(args.steps, args.accumulation, args.completion_length, args.max_feedback) < 1:
-        parser.error("Use at least two generations and positive training limits")
-    if int(os.getenv("WORLD_SIZE", "1")) != 1:
-        parser.error("This recipe computes length rewards on one local group. Use one process.")
+    output = Path(g["output_dir"])
+    if output.exists():
+        raise FileExistsError(f"Choose a new output directory: {output}")
 
     import torch
     from datasets import Dataset
@@ -55,41 +106,35 @@ def main():
     from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
     from trl import GRPOConfig, GRPOTrainer
     from trainer import InteractiveGRPOTrainer
-    from rewards import length_reward
+    from rewards import accuracy_reward, format_reward, length_reward
 
     if not hasattr(GRPOTrainer, "_generate_and_score_completions"):
         raise RuntimeError("Incompatible TRL generation API")
-    set_seed(42)
-    tokenizer = AutoTokenizer.from_pretrained(args.model, padding_side="left")
+    set_seed(g["seed"])
+    tokenizer = AutoTokenizer.from_pretrained(cfg["model"], padding_side="left")
     validate(tokenizer)
+    tokenizer.chat_template = PROMPTS["chat_template"]
     tokenizer.pad_token = tokenizer.eos_token
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16,
-                                                attn_implementation="sdpa")
+    model = AutoModelForCausalLM.from_pretrained(cfg["model"], torch_dtype=torch.bfloat16,
+                                                attn_implementation=cfg["attention"])
     if model.get_input_embeddings().num_embeddings != len(tokenizer):
         raise ValueError("Base model and tokenizer vocabulary sizes differ")
-    adapter = LoraConfig(task_type="CAUSAL_LM", r=16, lora_alpha=8,
-                         lora_dropout=0.1, target_modules=["q_proj", "v_proj"])
+    adapter = LoraConfig(task_type="CAUSAL_LM", **cfg["lora"])
     config = GRPOConfig(
-        output_dir=str(args.output), max_steps=args.steps, seed=42, bf16=True,
-        use_vllm=False, num_generations=args.generations,
-        per_device_train_batch_size=args.generations,
-        gradient_accumulation_steps=args.accumulation, gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},
-        learning_rate=1e-5, lr_scheduler_type="cosine_with_min_lr",
-        lr_scheduler_kwargs={"min_lr_rate": 0.1}, warmup_ratio=0.03,
-        max_prompt_length=4096, max_completion_length=args.completion_length,
-        temperature=1.0, remove_unused_columns=False, report_to="none",
-        save_steps=100, save_total_limit=1, logging_steps=1, push_to_hub=False,
+        **g, bf16=True, use_vllm=False, remove_unused_columns=False,
+        report_to="wandb" if args.wandb else "none",
+        log_completions=args.wandb, push_to_hub=False,
     )
     trainer = InteractiveGRPOTrainer(
         model=model, processing_class=tokenizer, args=config, peft_config=adapter,
-        reward_funcs=[length_reward], train_dataset=Dataset.from_list(rows),
+        reward_funcs=[accuracy_reward, format_reward, length_reward], train_dataset=Dataset.from_list(rows),
     )
-    trainer.max_feedback = args.max_feedback
+    trainer.interaction = cfg["interaction"]
     trainer.train()
-    trainer.save_model(str(args.output))
-    tokenizer.save_pretrained(args.output)
-    check(args.output)
+    trainer.save_model(str(output))
+    if trainer.is_world_process_zero():
+        tokenizer.save_pretrained(output)
+        check(output)
 
 
 if __name__ == "__main__":
