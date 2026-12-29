@@ -25,12 +25,11 @@ Follow the [reasoning guide](reasoning/README.md) ([中文](reasoning/README.zh-
 
 ## Interactive demo
 
-Run these commands in separate terminals. The backend loads its own model and does not need the batch server.
+Start the [backbone and judge](reasoning/README.md) first, then launch the [Streamlit demo](interactive_demo/README.md) from the repository root.
 
-    python "interactive demo/main.py"
-    python "interactive demo/interface.py"
+    python -m streamlit run interactive_demo/app.py
 
-Open the local Gradio URL. The UI uses DEMO_URL (default http://127.0.0.1:6668). Sessions are stored locally in interactive demo/database/. Do not publish session files.
+Choose automatic or human feedback. The optional comparison runs the same question concurrently without feedback on the loaded backbone.
 
 ## Tests
 

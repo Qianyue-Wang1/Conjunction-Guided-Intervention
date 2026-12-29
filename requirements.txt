@@ -7,3 +7,4 @@ vllm
 transformers
 torch
 accelerate
+streamlit>=1.51,<2

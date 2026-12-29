@@ -42,24 +42,7 @@ The training script loads the **first 2,000 examples** from the `train` split of
 
 The judge stays frozen. Once the rollouts finish, the trainer computes the three rewards in section 5, compares trajectories for the same question and updates the target model’s LoRA parameters.
 
-```mermaid
-flowchart LR
-    Q["One training question"]
-    Q --> R1["Rollout 1"]
-    Q --> R2["Rollout 2"]
-    Q --> R3["Rollout 3"]
-    Q --> R4["Rollout 4"]
-    R1 <-->|Process feedback| J0["Judge 0"]
-    R2 <-->|Process feedback| J1["Judge 1"]
-    R3 <-->|Process feedback| J2["Judge 2"]
-    R4 <-->|Process feedback| J3["Judge 3"]
-    G["GRPO group reward calculation"]
-    R1 --> G
-    R2 --> G
-    R3 --> G
-    R4 --> G
-    G --> L["Update target model LoRA"]
-```
+[View the training workflow diagram (PDF)](mermaid-diagram-2026-12-29-165040.pdf)
 
 The diagram illustrates four rollouts. The paper recipe samples six per question.
 
